@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Aurora Personality Engine</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600&family=Poppins:wght@300;500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body{
+margin:0;
+font-family:'Poppins',sans-serif;
+background:linear-gradient(120deg,#0f2027,#203a43,#2c5364);
+color:white;
+overflow-x:hidden;
+}
+
+/* Aurora Glow */
+body::before{
+content:'';
+position:fixed;
+top:-50%;
+left:-50%;
+width:200%;
+height:200%;
+background:
+radial-gradient(circle at 20% 30%, rgba(0,255,255,0.15), transparent 40%),
+radial-gradient(circle at 80% 70%, rgba(138,43,226,0.15), transparent 40%);
+animation:moveGlow 12s infinite alternate;
+z-index:-1;
+}
+@keyframes moveGlow{
+from{transform:translate(0,0);}
+to{transform:translate(-10%,10%);}
+}
+
+.container{
+width:85%;
+margin:auto;
+padding:40px;
+text-align:center;
+}
+
+.glass{
+background:rgba(255,255,255,0.08);
+backdrop-filter:blur(18px);
+border-radius:25px;
+padding:35px;
+margin-top:30px;
+box-shadow:0 0 40px rgba(0,255,255,0.2);
+}
+
+h1{
+font-family:'Orbitron';
+background:linear-gradient(90deg,#00ffff,#a855f7);
+-webkit-background-clip:text;
+color:transparent;
+}
+
+input{
+padding:12px;
+width:60%;
+border-radius:25px;
+border:none;
+outline:none;
+font-size:16px;
+}
+
+button{
+margin-top:20px;
+padding:12px 30px;
+border:none;
+border-radius:25px;
+background:linear-gradient(90deg,#00ffff,#a855f7);
+color:white;
+font-weight:bold;
+cursor:pointer;
+transition:0.3s;
+}
+button:hover{
+transform:scale(1.1);
+box-shadow:0 0 20px cyan;
+}
+
+.question{
+text-align:left;
+margin-bottom:25px;
+}
+
+.scale{
+display:flex;
+justify-content:space-between;
+margin-top:10px;
+}
+
+.scale label{
+font-size:11px;
+width:18%;
+cursor:pointer;
+}
+
+.scale input{display:none;}
+
+.scale span{
+display:block;
+padding:6px;
+border-radius:12px;
+background:rgba(0,0,0,0.4);
+transition:0.3s;
+}
+
+.scale input:checked + span{
+background:linear-gradient(90deg,#00ffff,#a855f7);
+transform:scale(1.1);
+}
+
+#testSection,#dashboard{display:none;}
+
+#title{
+font-size:26px;
+font-family:'Orbitron';
+background:linear-gradient(90deg,#00ffff,#ff00ff);
+-webkit-background-clip:text;
+color:transparent;
+}
+
+#traits{
+margin-top:10px;
+font-size:16px;
+color:#00ffff;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+<h1>Aurora Personality Engine</h1>
+
+<div id="nameSection" class="glass">
+<h2>Enter Your Name</h2>
+<input type="text" id="username" placeholder="Your Name">
+<br>
+<button onclick="startTest()">Begin Analysis</button>
+</div>
+
+<div id="testSection" class="glass">
+<div id="questions"></div>
+<button onclick="submitTest()">Reveal My Profile</button>
+</div>
+
+<div id="dashboard" class="glass">
+<h2 id="title"></h2>
+<p id="traits"></p>
+<canvas id="chart"></canvas>
+</div>
+
+</div>
+
+<script>
+
+/* Weighted Scoring */
+const weightMap = {
+1: 0,
+2: 1,
+3: 2,
+4: 4,
+5: 6
+};
+
+const scaleLabels=[
+{value:1,text:"Strongly Disagree"},
+{value:2,text:"Disagree"},
+{value:3,text:"Neutral"},
+{value:4,text:"Agree"},
+{value:5,text:"Strongly Agree"}
+];
+
+const questions=[
+{text:"I sacrifice comfort for success.",trait:"ambition"},
+{text:"I stay loyal under pressure.",trait:"loyalty"},
+{text:"I deeply understand others.",trait:"empathy"},
+{text:"I follow routines strictly.",trait:"discipline"},
+{text:"I take bold risks.",trait:"risk"},
+{text:"I think long-term.",trait:"ambition"},
+{text:"I protect loved ones.",trait:"loyalty"},
+{text:"I avoid hurting people.",trait:"empathy"},
+{text:"I meet deadlines.",trait:"discipline"},
+{text:"I enjoy competition.",trait:"risk"}
+];
+
+function startTest(){
+let name=document.getElementById("username").value;
+if(name===""){alert("Please enter your name.");return;}
+document.getElementById("nameSection").style.display="none";
+document.getElementById("testSection").style.display="block";
+loadQuestions();
+}
+
+function loadQuestions(){
+const container=document.getElementById("questions");
+questions.forEach((q,i)=>{
+let html=`<div class="question"><p>${q.text}</p><div class="scale">`;
+scaleLabels.forEach(option=>{
+html+=`
+<label>
+<input type="radio" name="q${i}" value="${option.value}">
+<span>${option.text}</span>
+</label>`;
+});
+html+=`</div></div>`;
+container.innerHTML+=html;
+});
+}
+
+function submitTest(){
+
+let data={ambition:0,loyalty:0,empathy:0,discipline:0,risk:0};
+
+questions.forEach((q,i)=>{
+let selected=document.querySelector(`input[name="q${i}"]:checked`);
+if(selected){
+data[q.trait]+=weightMap[selected.value];
+}
+});
+
+let values=Object.values(data);
+let total=values.reduce((a,b)=>a+b,0);
+let average=total/values.length;
+
+let maxTrait=Object.keys(data).reduce((a,b)=>data[a]>data[b]?a:b);
+
+let name=document.getElementById("username").value;
+let title="";
+let traits="";
+
+/* Low Personality */
+if(average <= 3){
+title="Low Engagement Profile";
+traits="Reserved • Passive • Low Emotional Drive";
+}
+
+/* Very High */
+else if(average >= 8){
+title="Highly Expressive Personality";
+traits="Energetic • Strong Drive • High Emotional Output";
+}
+
+/* Dominant Traits */
+else if(maxTrait==="ambition"){
+title="Strategic Achiever";
+traits="Driven • Goal-Oriented • Future Focused";
+}
+else if(maxTrait==="empathy"){
+title="Compassionate Soul";
+traits="Kind • Emotionally Intelligent • Supportive";
+}
+else if(maxTrait==="loyalty"){
+title="Loyal Guardian";
+traits="Faithful • Protective • Trustworthy";
+}
+else if(maxTrait==="discipline"){
+title="Structured Executor";
+traits="Organized • Consistent • Reliable";
+}
+else if(maxTrait==="risk"){
+title="Bold Challenger";
+traits="Adventurous • Competitive • Fearless";
+}
+else{
+title="Balanced Personality";
+traits="Adaptable • Rational • Stable";
+}
+
+document.getElementById("testSection").style.display="none";
+document.getElementById("dashboard").style.display="block";
+
+document.getElementById("title").innerText=name+" - "+title;
+document.getElementById("traits").innerText=traits;
+
+new Chart(document.getElementById("chart"),{
+type:"pie",
+data:{
+labels:["Ambition","Loyalty","Empathy","Discipline","Risk"],
+datasets:[{
+data:[
+data.ambition,
+data.loyalty,
+data.empathy,
+data.discipline,
+data.risk
+],
+backgroundColor:[
+"#00ffff",
+"#a855f7",
+"#ff4ecd",
+"#00ff99",
+"#ff9800"
+]
+}]
+},
+options:{
+plugins:{
+legend:{labels:{color:"white"}}
+}
+}
+});
+
+}
+
+</script>
+
+</body>
+</html>
